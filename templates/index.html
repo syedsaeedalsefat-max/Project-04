@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Product Market Research Tool</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #f8fafc;
+            color: #1e293b;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        }
+        .navbar-brand {
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+        .stat-card {
+            border: none;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .stat-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.08);
+        }
+        .main-card {
+            border: none;
+            border-radius: 12px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.04);
+        }
+        .table-responsive {
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .product-link {
+            text-decoration: none;
+            font-weight: 600;
+            color: #0f172a;
+        }
+        .product-link:hover {
+            color: #2563eb;
+            text-decoration: underline;
+        }
+        .badge-instock {
+            background-color: #dcfce7;
+            color: #15803d;
+            font-weight: 600;
+        }
+        .badge-outstock {
+            background-color: #fee2e2;
+            color: #b91c1c;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+
+<!-- Navigation Bar -->
+<nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm">
+    <div class="container">
+        <a class="navbar-brand d-flex align-items-center gap-2" href="/">
+            <i class="fa-solid fa-store"></i>
+            <span>Product Market Research Tool</span>
+        </a>
+        <div class="d-flex gap-2">
+            <a href="/export" class="btn btn-outline-light btn-sm d-flex align-items-center gap-1">
+                <i class="fa-solid fa-file-csv"></i>
+                <span>Export CSV</span>
+            </a>
+            <button class="btn btn-light btn-sm text-primary fw-bold d-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#scrapeModal">
+                <i class="fa-solid fa-arrows-rotate"></i>
+                <span>Scrape Now</span>
+            </button>
+            <button class="btn btn-warning btn-sm fw-bold d-flex align-items-center gap-1" data-bs-toggle="modal" data-bs-target="#addProductModal">
+                <i class="fa-solid fa-plus"></i>
+                <span>Add Product</span>
+            </button>
+        </div>
+    </div>
+</nav>
+
+<div class="container py-4">
+
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category if category != 'error' else 'danger' }} alert-dismissible fade show shadow-sm" role="alert">
+                    <i class="fa-solid fa-circle-info me-2"></i> {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <!-- Top Statistics Cards -->
+    <div class="row g-3 mb-4">
+        <!-- Total Products -->
+        <div class="col-md-3">
+            <div class="card stat-card p-3 bg-white">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <span class="text-muted small fw-semibold text-uppercase">Total Products</span>
+                        <h3 class="fw-bold mb-0 mt-1">{{ total_count }}</h3>
+                    </div>
+                    <div class="bg-primary-subtle text-primary p-3 rounded-circle">
+                        <i class="fa-solid fa-boxes-stacked fa-xl"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Average Price (SQL) -->
+        <div class="col-md-3">
+            <div class="card stat-card p-3 bg-white">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <span class="text-muted small fw-semibold text-uppercase">Avg Price (SQL)</span>
+                        <h3 class="fw-bold mb-0 mt-1">{% if avg_price is not none %}£{{ "%.2f"|format(avg_price) }}{% else %}N/A{% endif %}</h3>
+                    </div>
+                    <div class="bg-info-subtle text-info p-3 rounded-circle">
+                        <i class="fa-solid fa-calculator fa-xl"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cheapest Product -->
+        <div class="col-md-3">
+            <div class="card stat-card p-3 bg-white">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div class="overflow-hidden">
+                        <span class="text-muted small fw-semibold text-uppercase">Cheapest Product</span>
+                        {% if cheapest %}
+                            <h3 class="fw-bold text-success mb-0 mt-1">£{{ "%.2f"|format(cheapest.price) }}</h3>
+                            <div class="text-truncate small text-muted mt-1" title="{{ cheapest.name }}">{{ cheapest.name }}</div>
+                        {% else %}
+                            <h3 class="fw-bold text-muted mb-0 mt-1">N/A</h3>
+                        {% endif %}
+                    </div>
+                    <div class="bg-success-subtle text-success p-3 rounded-circle flex-shrink-0">
+                        <i class="fa-solid fa-arrow-down fa-xl"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Most Expensive Product -->
+        <div class="col-md-3">
+            <div class="card stat-card p-3 bg-white">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div class="overflow-hidden">
+                        <span class="text-muted small fw-semibold text-uppercase">Most Expensive</span>
+                        {% if most_expensive %}
+                            <h3 class="fw-bold text-danger mb-0 mt-1">£{{ "%.2f"|format(most_expensive.price) }}</h3>
+                            <div class="text-truncate small text-muted mt-1" title="{{ most_expensive.name }}">{{ most_expensive.name }}</div>
+                        {% else %}
+                            <h3 class="fw-bold text-muted mb-0 mt-1">N/A</h3>
+                        {% endif %}
+                    </div>
+                    <div class="bg-danger-subtle text-danger p-3 rounded-circle flex-shrink-0">
+                        <i class="fa-solid fa-arrow-up fa-xl"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Search & Filter Card -->
+    <div class="card main-card mb-4 bg-white">
+        <div class="card-body p-3">
+            <form method="GET" action="/" class="row g-2 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label small fw-bold text-muted">Search by Name</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-white"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
+                        <input type="text" name="q" class="form-control" placeholder="Book or product name..." value="{{ request.args.get('q', '') }}">
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-bold text-muted">Min Price (£)</label>
+                    <input type="number" step="0.01" name="min_price" class="form-control" placeholder="0.00" value="{{ request.args.get('min_price', '') }}">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-bold text-muted">Max Price (£)</label>
+                    <input type="number" step="0.01" name="max_price" class="form-control" placeholder="100.00" value="{{ request.args.get('max_price', '') }}">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-bold text-muted">Availability</label>
+                    <select name="availability" class="form-select">
+                        <option value="">All Statuses</option>
+                        <option value="In stock" {% if request.args.get('availability') == 'In stock' %}selected{% endif %}>In stock</option>
+                        <option value="Out of stock" {% if request.args.get('availability') == 'Out of stock' %}selected{% endif %}>Out of stock</option>
+                    </select>
+                </div>
+                <div class="col-md-2 d-flex gap-1">
+                    <button type="submit" class="btn btn-primary flex-grow-1">
+                        <i class="fa-solid fa-filter me-1"></i> Filter
+                    </button>
+                    <a href="/" class="btn btn-outline-secondary" title="Reset Filters">
+                        <i class="fa-solid fa-rotate-left"></i>
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Products Table Card -->
+    <div class="card main-card bg-white">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+            <h5 class="mb-0 fw-bold">
+                <i class="fa-solid fa-table-list text-primary me-2"></i> Product Records 
+                <span class="badge bg-secondary ms-1">{{ products|length }}</span>
+            </h5>
+            <div class="text-muted small">
+                Target Source: <a href="http://books.toscrape.com/" target="_blank" class="text-decoration-none">Books to Scrape (Permitted Practice)</a>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            {% if products %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 60px;" class="text-center">ID</th>
+                            <th>Product Name</th>
+                            <th style="width: 130px;">Price</th>
+                            <th style="width: 140px;">Availability</th>
+                            <th style="width: 180px;">Scraped Date</th>
+                            <th style="width: 120px;" class="text-center">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for product in products %}
+                        <tr>
+                            <td class="text-center text-muted fw-bold">{{ product.id }}</td>
+                            <td>
+                                <a href="{{ product.product_url }}" target="_blank" class="product-link d-inline-block text-truncate" style="max-width: 480px;" title="{{ product.name }}">
+                                    {{ product.name }}
+                                </a>
+                                <div class="small text-muted text-truncate" style="max-width: 480px;">
+                                    <i class="fa-solid fa-link fa-xs me-1"></i>{{ product.product_url }}
+                                </div>
+                            </td>
+                            <td>
+                                <span class="fw-bold text-dark fs-6">£{{ "%.2f"|format(product.price) }}</span>
+                            </td>
+                            <td>
+                                {% if "In stock" in product.availability %}
+                                    <span class="badge badge-instock px-2 py-1 rounded-pill">
+                                        <i class="fa-solid fa-circle-check me-1"></i> {{ product.availability }}
+                                    </span>
+                                {% else %}
+                                    <span class="badge badge-outstock px-2 py-1 rounded-pill">
+                                        <i class="fa-solid fa-circle-xmark me-1"></i> {{ product.availability }}
+                                    </span>
+                                {% endif %}
+                            </td>
+                            <td class="text-muted small">
+                                <i class="fa-regular fa-clock me-1"></i>{{ product.scraped_at }}
+                            </td>
+                            <td class="text-center">
+                                <button class="btn btn-sm btn-outline-primary me-1" 
+                                        data-bs-toggle="modal" 
+                                        data-bs-target="#editModal" 
+                                        data-id="{{ product.id }}"
+                                        data-name="{{ product.name }}"
+                                        data-price="{{ product.price }}"
+                                        data-availability="{{ product.availability }}"
+                                        title="Edit Product">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                </button>
+                                <form action="/product/delete/{{ product.id }}" method="POST" class="d-inline" onsubmit="return confirm('Are you sure you want to delete this product?');">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete Product">
+                                        <i class="fa-solid fa-trash-can"></i>
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center py-5">
+                <i class="fa-solid fa-folder-open fa-3x text-muted mb-3"></i>
+                <h5 class="fw-bold text-muted">No products found</h5>
+                <p class="text-muted">Click "Scrape Now" to fetch live products from Books to Scrape or adjust your search filters.</p>
+                <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#scrapeModal">
+                    <i class="fa-solid fa-cloud-arrow-down me-1"></i> Scrape Products Now
+                </button>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Scrape Confirmation Modal -->
+<div class="modal fade" id="scrapeModal" tabindex="-1" aria-labelledby="scrapeModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form action="/scrape" method="POST">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" id="scrapeModalLabel"><i class="fa-solid fa-cloud-arrow-down text-primary me-2"></i>Scrape Books to Scrape</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="text-muted">This will fetch live book products from the permitted practice website <strong>Books to Scrape</strong> and store them safely in your SQLite database without duplicates.</p>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold small">Number of Records to Collect</label>
+                        <input type="number" name="target_count" class="form-control" value="40" min="10" max="100">
+                        <div class="form-text">Minimum 30 recommended by project requirements.</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary fw-bold"><i class="fa-solid fa-play me-1"></i> Start Scraping</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Add Product Modal -->
+<div class="modal fade" id="addProductModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form action="/product/add" method="POST">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold"><i class="fa-solid fa-plus-circle text-warning me-2"></i>Add New Product</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Product Name</label>
+                        <input type="text" name="name" class="form-control" required placeholder="e.g. Clean Code">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Price (£)</label>
+                        <input type="number" step="0.01" name="price" class="form-control" required placeholder="e.g. 29.99">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Availability Status</label>
+                        <select name="availability" class="form-select">
+                            <option value="In stock">In stock</option>
+                            <option value="Out of stock">Out of stock</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Product URL (Unique Identifier)</label>
+                        <input type="url" name="product_url" class="form-control" required placeholder="http://books.toscrape.com/catalogue/custom-book/index.html">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-warning fw-bold">Add Product</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Product Modal -->
+<div class="modal fade" id="editModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form id="editForm" method="POST" action="">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold"><i class="fa-solid fa-pen-to-square text-primary me-2"></i>Update Product</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Product Name</label>
+                        <input type="text" id="edit-name" name="name" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Price (£)</label>
+                        <input type="number" step="0.01" id="edit-price" name="price" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Availability Status</label>
+                        <select id="edit-availability" name="availability" class="form-select">
+                            <option value="In stock">In stock</option>
+                            <option value="Out of stock">Out of stock</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary fw-bold">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Bootstrap 5 JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // Handle edit modal population
+    const editModal = document.getElementById('editModal');
+    if (editModal) {
+        editModal.addEventListener('show.bs.modal', function (event) {
+            const button = event.relatedTarget;
+            const id = button.getAttribute('data-id');
+            const name = button.getAttribute('data-name');
+            const price = button.getAttribute('data-price');
+            const availability = button.getAttribute('data-availability');
+
+            document.getElementById('editForm').action = '/product/edit/' + id;
+            document.getElementById('edit-name').value = name;
+            document.getElementById('edit-price').value = price;
+            document.getElementById('edit-availability').value = availability;
+        });
+    }
+</script>
+</body>
+</html>
