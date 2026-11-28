@@ -8,3 +8,4 @@ if __name__ == "__main__":
         print(f"✅ Successfully exported {count} products to '{output_filename}'.")
     else:
         print("⚠️ No products found in the database. Run scraper.py first!")
+

@@ -147,3 +147,4 @@ Project 4/
 
 ## ⚖️ Ethics & Permissions Notice
 This project exclusively scrapes **Books to Scrape** (`http://books.toscrape.com/`), which is specifically designed and hosted for web scraping practice. The scraper includes a polite `User-Agent` header, respects rate limits with intentional pauses between requests, and does not bypass access controls or overload the server.
+

@@ -173,3 +173,4 @@ def scrape_books(target_count: int = 40, delay_seconds: float = 1.0) -> Dict[str
 if __name__ == "__main__":
     # Test run directly
     result = scrape_books(target_count=40, delay_seconds=1.0)
+
